@@ -23,7 +23,7 @@ export interface CodegenTarget {
   packageDir: string
   /** Source SVG directory containing one subdirectory per shape; defaults to the repository's <repo>/assets. */
   assetsDir?: string
-  /** Output file extension for flag component files, e.g. ".tsx" or ".svelte". */
+  /** Output file extension for flag component files, e.g. ".tsx" or ".vue". */
   extension: string
   /** Renders the full content of one flag component file from its record. */
   renderFlagFile(record: FlagRecord): string
