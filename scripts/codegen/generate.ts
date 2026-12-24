@@ -1,11 +1,8 @@
-import { readdir, readFile, writeFile, mkdir, stat, rm } from 'node:fs/promises'
-import { join, dirname } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { readdir, readFile, writeFile, mkdir, rm } from 'node:fs/promises'
+import { join } from 'node:path'
 import { extractCode, codeToComponentName, isFlagShape } from './extractCode.js'
 import type { FlagShape } from './extractCode.js'
-
-const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
-const DEFAULT_ASSETS_DIR = join(REPO_ROOT, 'assets')
+import { renderFlagFile, renderShapeBarrel } from './render.js'
 
 export interface FlagRecord {
   /** Shape variant directory the flag came from, e.g. "circle" or "rounded". */
@@ -18,17 +15,11 @@ export interface FlagRecord {
   innerSvg: string
 }
 
-export interface CodegenTarget {
-  /** Absolute path to the framework package directory; output goes to <packageDir>/src/flags. */
-  packageDir: string
-  /** Source SVG directory containing one subdirectory per shape; defaults to the repository's <repo>/assets. */
-  assetsDir?: string
-  /** Output file extension for flag component files, e.g. ".tsx" or ".vue". */
-  extension: string
-  /** Renders the full content of one flag component file from its record. */
-  renderFlagFile(record: FlagRecord): string
-  /** Renders a shape barrel ("index.ts") listing the shape's flag files. */
-  renderShapeBarrel(records: FlagRecord[]): string
+export interface CodegenOptions {
+  /** Source SVG directory, with one subdirectory per shape. */
+  assetsDir: string
+  /** Output directory. Wiped before every run. */
+  outDir: string
 }
 
 async function listShapes(assetsDir: string): Promise<FlagShape[]> {
@@ -100,43 +91,21 @@ async function processShape(assetsDir: string, shape: FlagShape): Promise<FlagRe
   return records
 }
 
-async function emitShape(
-  target: CodegenTarget,
-  outRoot: string,
-  shape: FlagShape,
-  records: FlagRecord[],
-): Promise<void> {
-  const outDir = join(outRoot, shape)
-  await mkdir(outDir, { recursive: true })
-
+async function emitShape(outDir: string, shape: FlagShape, records: FlagRecord[]): Promise<void> {
+  const shapeDir = join(outDir, shape)
+  await mkdir(shapeDir, { recursive: true })
   await Promise.all(
-    records.map((record) =>
-      writeFile(join(outDir, `${record.code}${target.extension}`), target.renderFlagFile(record), 'utf-8'),
-    ),
+    records.map((record) => writeFile(join(shapeDir, `${record.code}.tsx`), renderFlagFile(record), 'utf-8')),
   )
-
-  await writeFile(join(outDir, 'index.ts'), target.renderShapeBarrel(records), 'utf-8')
+  await writeFile(join(shapeDir, 'index.ts'), renderShapeBarrel(records), 'utf-8')
 }
 
-async function checkExists(p: string): Promise<boolean> {
-  try {
-    await stat(p)
-    return true
-  } catch {
-    return false
-  }
-}
-
-export async function generateFlags(target: CodegenTarget): Promise<void> {
+export async function generateFlags({ assetsDir, outDir }: CodegenOptions): Promise<void> {
   const startedAt = Date.now()
-  const assetsDir = target.assetsDir ?? DEFAULT_ASSETS_DIR
-  const outRoot = join(target.packageDir, 'src', 'flags')
   console.log(`→ Reading source SVGs from ${assetsDir}`)
 
-  if (await checkExists(outRoot)) {
-    await rm(outRoot, { recursive: true, force: true })
-  }
-  await mkdir(outRoot, { recursive: true })
+  await rm(outDir, { recursive: true, force: true })
+  await mkdir(outDir, { recursive: true })
 
   const shapes = await listShapes(assetsDir)
   console.log(`→ Found ${shapes.length} shapes`)
@@ -145,7 +114,7 @@ export async function generateFlags(target: CodegenTarget): Promise<void> {
   for (const shape of shapes) {
     const records = await processShape(assetsDir, shape)
     allRecords.push(...records)
-    await emitShape(target, outRoot, shape, records)
+    await emitShape(outDir, shape, records)
   }
 
   const elapsed = ((Date.now() - startedAt) / 1000).toFixed(2)

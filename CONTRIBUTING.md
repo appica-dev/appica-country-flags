@@ -18,31 +18,28 @@ Appica Country Flags is developed in-house, and we're not accepting feature pull
 ```sh
 pnpm install
 
-pnpm codegen        # generate components from SVG assets before tests/typechecks
-pnpm typecheck      # type-check all packages
-pnpm test           # run all test suites
-pnpm build          # generate components, then build all packages
+pnpm codegen        # generate components from the SVG assets before tests/typechecks
+pnpm typecheck
+pnpm test
+pnpm build          # generate components, then build the package
 pnpm clean:generated
 pnpm clean:dist
 pnpm format         # format the codebase with Prettier
+pnpm pack:local     # run every release check, then pack a tarball to try in another project
 ```
 
-Generated flag components are not committed. After a fresh clone, run `pnpm codegen` before `pnpm test` or `pnpm typecheck`. For one package, use the corresponding filter, for example `pnpm --filter @appica/country-flags-react codegen`.
+Generated flag components are not committed. After a fresh clone, run `pnpm codegen` before `pnpm test` or `pnpm typecheck`.
 
 ### How codegen works
 
-Flag components are generated, not hand-written: [`assets/`](./assets) holds the SVG sources in one directory per shape (`circle/`, `rounded/`), and the shared pipeline in [`scripts/codegen/`](./scripts/codegen) extracts each flag's code and inner SVG markup before calling the framework package's render hooks to write one component file per flag into its `src/flags/<shape>/` directory. Generated files are git-ignored build output (`packages/*/src/flags/` in `.gitignore`) — edit the SVG sources or the codegen scripts, never the generated files. Each shape also gets a generated barrel, `src/flags/<shape>/index.ts`, which the dynamic components (`CountryFlagRounded`, `CountryFlagCircle`) and the package's `./flags/<shape>` subpath exports rely on.
+Flag components are generated, not hand-written. [`assets/`](./assets) holds the SVG sources in one directory per shape (`circle/`, `rounded/`), and [`scripts/codegen/`](./scripts/codegen) turns each one into `src/flags/<shape>/<code>.tsx`:
 
-#### Adding a new framework package
+- `extractCode.ts` derives the flag code and component name from the filename. Register a new shape in its `SHAPE_SUFFIXES` first: codegen fails on a shape directory it doesn't know.
+- `render.ts` writes the component file and each shape's barrel, `src/flags/<shape>/index.ts`. The dynamic components (`CountryFlagRounded`, `CountryFlagCircle`) and the `./flags/<shape>` subpath exports rely on the barrels.
+- `generate.ts` runs the pipeline and fails on a malformed SVG or on 2 files with the same code.
 
-1. **Scaffold `packages/<framework>/`** with its package manifest and source files. No further wiring is needed: [`pnpm-workspace.yaml`](./pnpm-workspace.yaml) already includes `packages/*`, so the root `pnpm codegen`, `pnpm build`, `pnpm test`, and `pnpm typecheck` (`pnpm -r <script>`) pick the package up automatically, and `.gitignore` already covers its generated output.
-2. **Write a thin `scripts/build.ts`** — the pipeline itself lives in the shared core, so the script only calls `generateFlags(target)` from `../../../scripts/codegen/index.js` (i.e. `scripts/codegen/` at the repo root) and writes into `<packageDir>/src/flags/<shape>/`. The target describes only the framework-specific pieces:
-   - `packageDir` — absolute path of the package directory (`assetsDir` defaults to the repo's [`assets/`](./assets)),
-   - `extension` — component file extension, e.g. `".tsx"` or `".vue"`,
-   - `renderFlagFile(record)` — full content of one flag component file; `record` provides `shape`, `code`, `componentName`, and `innerSvg` (the sanitized SVG body),
-   - `renderShapeBarrel(records)` — content of each shape's `index.ts`.
-3. **Register any new shape first** — shapes are discovered from the `assets/` subdirectories and their component-name suffixes live in `scripts/codegen/extractCode.ts` (`SHAPE_SUFFIXES`); the pipeline fails loudly on an unregistered shape directory.
-4. **Wire codegen and explicit cleanup into package scripts**, mirroring react: `"codegen": "tsx scripts/build.ts"`, `"clean:generated": "rm -rf src/flags"`, and `"clean:dist": "rm -rf dist"`. Run codegen as the first step of `build`; do not add `pretest` or `pretypecheck` hooks.
-5. **Expose generated components through the package root and shape subpaths** (`"./flags/rounded"`, `"./flags/circle"`), mirroring react's `package.json` `exports`.
+Everything under `src/flags/` is git-ignored build output. Edit the SVG sources or the codegen scripts, never the generated files.
 
-[`packages/react/scripts/build.ts`](./packages/react/scripts/build.ts) is the reference implementation.
+### Releasing
+
+Releases are tagged `vX.Y.Z` (tags up to 1.1.0 use the older `react@X.Y.Z` form). Add the release notes to [CHANGELOG.md](./CHANGELOG.md) first: the GitHub release takes its notes from there.

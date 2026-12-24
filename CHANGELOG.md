@@ -4,6 +4,16 @@ All notable changes to `@appica/country-flags-react`.
 
 The library follows [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.1.1 - 2026-12-24
+
+A new README and up-to-date links, with the same flags as 1.1.0.
+
+### Improved
+
+- **README** - 1 README for npm and GitHub, with a new banner.
+- **Repository link** - The package links to the root of its repository, where the source now lives.
+- **Dependencies** - All development dependencies updated to their latest versions, including the major bumps in tsup (8 → 9), jsdom (30 → 31) and @testing-library/jest-dom (7 → 8).
+
 ## 1.1.0 - 2026-09-25
 
 Mayotte joins the collection, which now counts 262 flags in both shapes.

@@ -7,7 +7,7 @@ import * as RoundedExports from '../flags/rounded/index.js'
 import * as CircleExports from '../flags/circle/index.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
-const REPO_ROOT = join(__dirname, '..', '..', '..', '..')
+const REPO_ROOT = join(__dirname, '..', '..')
 const ASSETS_DIR = join(REPO_ROOT, 'assets')
 
 const SHAPES = {
